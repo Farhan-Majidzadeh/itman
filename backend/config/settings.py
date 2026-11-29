@@ -29,10 +29,10 @@ X_FRAME_OPTIONS='DENY'
 SESSION_COOKIE_AGE=28800
 SESSION_SAVE_EVERY_REQUEST=False
 
-ALLOWED_HOSTS=list(set(ALLOWED_HOSTS+['api','web','172.20.20.29','infra-tcrm','testserver','itcrm.kes.co.ir']))
+ALLOWED_HOSTS=list(set(ALLOWED_HOSTS+['api','web','172.20.20.29','infra-tcrm','testserver','itsm.kes.co.ir']))
 
 CSRF_TRUSTED_ORIGINS = [
-    'https://itcrm.kes.co.ir',
+    'https://itsm.kes.co.ir',
     'https://172.20.20.29:8443',
     'https://infra-tcrm:8443',
 ]
