@@ -1,0 +1,34 @@
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.section-heading h2{margin:0;color:#1666a5;font-size:22px}.section-heading p{margin:6px 0 0}
+.tree-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.tree-toolbar .field{max-width:330px;margin:0}.tree-root{padding:16px 20px;background:#e4f8fa;border:1px solid #aadce2;border-radius:10px;color:#155f87;font-weight:700}
+.permission-tree{padding:14px 20px 0 0}.tree-group{position:relative;border-right:2px solid #bce2e7;padding:0 18px 12px 0;margin-right:12px}
+.tree-group:before{content:"";position:absolute;right:0;top:23px;width:18px;border-top:2px solid #bce2e7}
+.tree-group-heading{display:flex;align-items:center;gap:10px;min-height:46px;background:#f1fbfc;border:1px solid #d3edef;border-radius:8px;padding:3px 10px}
+.tree-group-heading small{margin-right:auto;color:#537787}.tree-toggle{min-width:32px;min-height:32px;font-weight:700;padding:0!important}
+.tree-check{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:38px}.tree-check input{width:18px;height:18px;accent-color:#087fa2;flex-shrink:0}
+.tree-check:has(input:disabled){cursor:default}.tree-leaves{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:3px 18px;padding:10px 20px;border-right:1px dashed #9ed4db;margin-right:16px}
+.tree-leaves .tree-check{font-size:14px}.tree-leaves .tree-check:hover{background:#edf9f7;border-radius:6px}
+.table-scroll{overflow-x:auto}.ticket-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.ticket-tabs button[aria-pressed=true]{background:#087fa2!important;color:#fff!important;border-color:#087fa2!important}
+.ticket-filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:10px;align-items:start}.ticket-filters .field{margin:0 0 18px}
+.status-badge,.priority-badge{display:inline-block;white-space:nowrap;border-radius:20px;padding:3px 11px;font-size:12px;background:#e9f3fa;color:#226494}
+.status-in_progress{background:#fff3d2;color:#735407}.status-closed,.status-done{background:#e5f6ec;color:#236647}
+.priority-high{background:#ffedd9;color:#88530f}.priority-urgent{background:#ffe5e5;color:#9a2929}
+.ticket-description,.message p{white-space:pre-wrap;overflow-wrap:anywhere}.ticket-description{background:#f2fafa;border-right:3px solid #1cb7b8;padding:15px}
+.ticket-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-bottom:1px solid #dcecef;padding-bottom:18px;margin:20px 0}
+.ticket-controls label{flex:1;min-width:180px}.ticket-controls .field{margin:6px 0}.ticket-conversation{margin-top:24px}
+.messages{max-height:520px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:18px;background:#f2f9fb;border:1px solid #d9eaef;border-radius:14px;margin-bottom:20px}
+.message{max-width:85%;align-self:flex-start;min-width:180px;padding:14px 18px;background:#fff;border:1px solid #dce9ef;border-radius:14px 14px 4px 14px}
+.message-own{align-self:flex-end;background:#e0f7f2;border-color:#b4e8de;border-radius:14px 14px 14px 4px}
+.message header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}.message time{font-size:11px;color:#537787}
+.message p{margin:10px 0}.attachment-link{display:block;color:#0b607c;padding:7px 0;overflow-wrap:anywhere;text-decoration:underline}
+.upload-label{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.file-chip{display:inline-block;margin:8px;padding:4px 9px;background:#eaf7fb;border:1px solid #bedee8;border-radius:6px}
+.ticket-history{margin-top:24px;border-top:1px solid #d9eaef;padding-top:16px}.ticket-history summary{cursor:pointer;font-weight:700;color:#1666a5}
+.ticket-history>div{padding:12px 0;border-bottom:1px solid #e3edf0}.ticket-history p{margin:4px 0;font-size:13px}.category-form{margin-top:24px}
+@media(max-width:900px){.ticket-filters{grid-template-columns:1fr 1fr}.ticket-filters input{grid-column:1/-1}.message{max-width:95%}.tree-leaves{grid-template-columns:1fr}.tree-toolbar .field{max-width:100%}.permission-tree{padding-right:0}.tree-group{padding-right:10px;margin-right:4px}.section-heading h2{font-size:19px}}
+.org-tree{display:block}.org-company{margin-block:16px;border:1px solid #bde3dc;border-radius:16px;background:linear-gradient(110deg,#f5fffc,#fff9ed);padding:12px}.org-company>.tree-group-heading{font-size:1.08rem;font-weight:700}.org-branches{display:block!important;margin-inline-start:16px!important;padding-inline-start:18px;border-inline-start:2px solid #b7ddd5}.org-scope{background:#fff;border-radius:12px;padding:8px;margin-block:10px}.org-modules{display:block!important;margin-inline-start:14px!important}.org-modules>.tree-group{margin-block:6px}.permission-panel .tree-toolbar label{min-width:240px;max-width:100%}
+
+.vault-filters{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-block:18px}.vault-filters label{flex:1;min-width:180px}.vault-secret{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vault-secret code{background:#e9f7f4;padding:8px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:320px;user-select:text}.vault-form,.vault-history{margin-top:24px;border-top:1px solid #c4e7df;padding-top:18px}.login-vault td{overflow-wrap:anywhere}.login-vault a{color:#087f8f;text-decoration:underline}
+
+.vault-type-form{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-block:16px}.vault-type-form label{flex:1;min-width:240px}.vault-sharing{border:1px solid #b9dfd5;border-radius:12px;padding:18px;margin-block:20px}.vault-user-picker{max-height:260px;overflow:auto;border:1px solid #c6e4de;border-radius:10px;background:#f6fffb;padding:12px;margin-bottom:14px}.vault-user-picker .tree-check{border-bottom:1px solid #e5f1ec;padding:6px}.vault-user-picker small{color:#527a73}

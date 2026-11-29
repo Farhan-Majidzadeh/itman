@@ -1,0 +1,10 @@
+.env
+*.bak
+**/__pycache__/
+*.py[cod]
+node_modules/
+.next/
+out/
+*.log
+media/
+db.sqlite3
