@@ -60,7 +60,17 @@ class CompanyViewSet(AuditMixin,viewsets.ModelViewSet):
   require_company_permission(self.request.user,serializer.instance.id,'companies','edit');serializer.save()
  def perform_destroy(self,instance):
   if not self.request.user.is_superuser:raise PermissionDenied('Superuser required')
-  instance.active=False;instance.save(update_fields=['active'])
+  from .models import AuditLog
+  AuditLog.objects.filter(company=instance).delete()
+  instance.delete()
+ @transaction.atomic
+ def destroy(self,request,*args,**kwargs):
+  from .models import AuditLog
+  obj=self.get_object()
+  try:self.perform_destroy(obj)
+  except ProtectedError:raise ValidationError({'detail':'حذف ممکن نیست: این شرکت هنوز شعبه، تیکت، وظیفه، دارایی یا اطلاعات ورود دارد. ابتدا آن‌ها را حذف کنید.'})
+  AuditLog.objects.create(company=None,actor=request.user,module='companies',action='delete',object_id=str(obj.pk))
+  return Response(status=status.HTTP_204_NO_CONTENT)
 
 class ScopedViewSet(AuditMixin,viewsets.ModelViewSet):
  module=None
