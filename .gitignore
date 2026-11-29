@@ -8,3 +8,5 @@ out/
 *.log
 media/
 db.sqlite3
+*.bak*
+*.before-*
