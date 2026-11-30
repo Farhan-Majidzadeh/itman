@@ -172,6 +172,11 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   require_company_permission(self.request.user,cid,'users',action,member.branch_id)
   return obj
 
+ def perform_destroy(self,instance):
+  if instance.pk==self.request.user.pk:raise ValidationError({'detail':'حذف حساب خودتان ممکن نیست'})
+  if instance.is_superuser:raise ValidationError({'detail':'حذف مدیر سامانه ممکن نیست'})
+  instance.delete()
+
  def perform_create(self, serializer):
   cid = self.company_id()
   branch=serializer.validated_data.get('branch')
