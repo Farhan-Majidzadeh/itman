@@ -72,6 +72,6 @@ class RoleAssignmentSerializer(serializers.ModelSerializer):
    raise serializers.ValidationError({'branch':'شعبه متعلق به این شرکت نیست'})
   if not membership.active or not membership.user.is_active:
    raise serializers.ValidationError({'membership':'عضویت و حساب کاربر باید فعال باشند'})
-  if RoleAssignment.objects.filter(membership=membership,role=role,branch=branch).exists():
+  if RoleAssignment.objects.filter(membership=membership,role=role,branch=branch).exclude(pk=getattr(self.instance,'pk',None)).exists():
    raise serializers.ValidationError('این نقش در همین محدوده قبلاً تخصیص داده شده است')
   return data

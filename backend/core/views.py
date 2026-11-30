@@ -249,4 +249,8 @@ class AssignmentViewSet(AuditMixin,viewsets.ModelViewSet):
  def perform_destroy(self,instance):
   require_company_permission(self.request.user,instance.membership.company_id,'roles','manage',instance.branch_id or instance.role.branch_id);instance.delete()
  def perform_update(self,serializer):
-  raise PermissionDenied('Delete and recreate role assignments instead')
+  if not self.request.user.is_superuser:raise PermissionDenied('Platform administrator required for role assignment')
+  inst=serializer.instance;m=serializer.validated_data.get('membership',inst.membership);r=serializer.validated_data.get('role',inst.role)
+  b=serializer.validated_data['branch'] if 'branch' in serializer.validated_data else inst.branch
+  if m.company_id!=r.company_id:raise ValidationError('Cross-company assignment denied')
+  require_company_permission(self.request.user,m.company_id,'roles','manage',getattr(b,'pk',None) or r.branch_id);serializer.save()
