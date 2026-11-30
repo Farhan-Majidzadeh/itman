@@ -127,6 +127,9 @@ class MembershipViewSet(ScopedViewSet):
   serializer.save()
 class RoleViewSet(ScopedViewSet):
  queryset=Role.objects.all();serializer_class=RoleSerializer;module='roles'
+ def perform_destroy(self,instance):
+  if instance.assignments.exists():raise ValidationError({'detail':'این نقش به کاربرانی تخصیص داده شده است. ابتدا تخصیص‌ها را حذف کنید.'})
+  instance.delete()
 
 class UserViewSet(AuditMixin,viewsets.ModelViewSet):
  serializer_class = UserSerializer
