@@ -1,0 +1,114 @@
+diff --git a/frontend/app/page.tsx b/frontend/app/page.tsx
+index a1cc216..c1173cc 100644
+--- a/frontend/app/page.tsx
++++ b/frontend/app/page.tsx
+@@ -6,6 +6,7 @@ import PermissionTree from '../components/PermissionTree';
+ import TicketDesk from '../components/TicketDesk';
+ import TicketCategories from '../components/TicketCategories';
+ import LoginVault from '../components/LoginVault';
++import TaskCalendar from '../components/TaskCalendar';
+ type Row=Record<string,any>;
+ const names:Record<string,string>={dashboard:'داشبورد',companies:'شرکت‌ها',branches:'شعب',users:'کاربران',memberships:'عضویت‌ها',roles:'نقش‌ها',assignments:'تخصیص نقش',tickets:'کارتابل تیکت‌ها','ticket-categories':'دسته‌بندی تیکت‌ها',tasks:'وظایف',assets:'دارایی‌ها',vault:'اطلاعات لاگین',password:'تغییر رمز'};
+ const labels:Record<string,string>={name:'نام',code:'کد انگلیسی',username:'نام کاربری',email:'ایمیل',display_name:'نام نمایشی',password:'رمز عبور',active:'فعال',is_active:'فعال',is_company_admin:'مدیر شرکت',user:'کاربر',membership:'عضویت',role:'نقش',title:'عنوان',description:'توضیحات',status:'وضعیت',priority:'اولویت',branch:'شعبه',assignee:'مسئول',due_at:'مهلت انجام',kind:'نوع',location:'محل',module:'ماژول',action:'عملیات',expires_at:'انقضای مجوز',old_password:'رمز فعلی',new_password:'رمز جدید'};
+@@ -14,7 +15,7 @@ const options:Record<string,string[]>={priority:['low','normal','high','urgent']
+ const translations:Record<string,string>={open:'باز',in_progress:'در حال رسیدگی',done:'انجام‌شده',closed:'بسته',low:'کم',normal:'عادی',high:'زیاد',urgent:'فوری',active:'فعال',maintenance:'تعمیر',retired:'خارج از سرویس',network:'شبکه',server:'سرور',vm:'ماشین مجازی',service:'سرویس',view:'مشاهده',create:'ایجاد',edit:'ویرایش',delete:'حذف',assign:'ارجاع',manage:'مدیریت'};
+ export default function Home(){
+  const [menuOpen,setMenuOpen]=useState(true);
+- const [profile,setProfile]=useState<Row|null>(null),[csrf,setCsrf]=useState(''),[company,setCompany]=useState(''),[companies,setCompanies]=useState<Row[]>([]),[page,setPage]=useState('dashboard'),[rows,setRows]=useState<Row[]>([]),[stats,setStats]=useState<Row>({}),[permissions,setPermissions]=useState<Row>({}),[activity,setActivity]=useState<Row[]>([]),[refs,setRefs]=useState<Record<string,Row[]>>({}),[form,setForm]=useState<Row>({}),[edit,setEdit]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState(''),[next,setNext]=useState(''),[role,setRole]=useState(''),[messages,setMessages]=useState<Row[]>([]),[ticket,setTicket]=useState(''),[reply,setReply]=useState('');
++ const [profile,setProfile]=useState<Row|null>(null),[csrf,setCsrf]=useState(''),[company,setCompany]=useState(''),[companies,setCompanies]=useState<Row[]>([]),[page,setPage]=useState('dashboard'),[rows,setRows]=useState<Row[]>([]),[stats,setStats]=useState<Row>({}),[permissions,setPermissions]=useState<Row>({}),[activity,setActivity]=useState<Row[]>([]),[refs,setRefs]=useState<Record<string,Row[]>>({}),[form,setForm]=useState<Row>({}),[edit,setEdit]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState(''),[next,setNext]=useState(''),[role,setRole]=useState(''),[messages,setMessages]=useState<Row[]>([]),[ticket,setTicket]=useState(''),[reply,setReply]=useState(''),[taskView,setTaskView]=useState<'list'|'calendar'>('list');
+  const api=useCallback(async (path:string,method='GET',body?:Row|FormData,csrfOverride?:string)=>{
+   const multipart=body instanceof FormData;
+   const headers:Record<string,string>={'X-CSRFToken':csrfOverride||csrf};if(!multipart)headers['Content-Type']='application/json';
+@@ -76,7 +77,8 @@ export default function Home(){
+  }
+  if(!profile)return <main className="login"><img className="login-ornament" src="/matrix-art/embedded-3.webp" alt="" aria-hidden="true"/><div className="login-content"><p className="login-brand" dir="ltr">ITSM</p><h1>ورود به سامانه</h1><p>مدیریت فناوری اطلاعات سازمان</p><form onSubmit={login}><label>نام کاربری<input className="field" name="username" autoComplete="username" required/></label><label>رمز عبور<input className="field" name="password" type="password" autoComplete="current-password" required/></label><button className="primary" disabled={busy}>ورود</button></form><p className="error" role="alert">{error}</p></div><img className="login-bottom" src="/matrix-art/down-e-v39.webp" alt="" aria-hidden="true"/></main>;
+  return <div className={"layout"+(menuOpen?"":" menu-collapsed")}><div className="appbar"><button className="menu-toggle" aria-label={menuOpen?"جمع کردن منو":"نمایش منو"} aria-expanded={menuOpen} aria-controls="main-menu" onClick={()=>setMenuOpen(!menuOpen)}><img src="/matrix-art/menu-diamond-v40.webp" alt=""/></button><span className="app-brand" dir="ltr">ITSM</span><span className="app-caption">مدیریت فناوری اطلاعات سازمان</span><span className="app-user"><span className="user-initial" aria-hidden="true">{(profile.display_name||profile.username).slice(0,1)}</span>{profile.display_name||profile.username}</span></div><aside id="main-menu" className="sidebar" hidden={!menuOpen}><div className="sidebar-content"><h2 dir="ltr">ITSM</h2><p className="small">پنل مدیریت سازمان</p><nav aria-label="منوی اصلی">{Object.entries(names).map(([key,name])=>{const Icon=menuIcons[key];const mod=key==='memberships'?'users':key==='assignments'?'roles':key==='ticket-categories'?'ticket_categories':key;return (['dashboard','password'].includes(key)||profile.is_superuser||(permissions[mod]||[]).includes('view'))&&<button key={key} className="nav" aria-current={page===key?'page':undefined} onClick={()=>{setSearch('');setPage(key);if(window.innerWidth<=760)setMenuOpen(false)}}><Icon size={18} aria-hidden="true"/><span>{name}</span></button>})}<button className="nav" onClick={async()=>{try{await api('/auth/logout/','POST');setProfile(null);setCompany('');setRows([]);setForm({});setCsrf('')}catch(e){setError(String(e))}}} ><LogOut size={18} aria-hidden="true"/><span>خروج</span></button></nav></div></aside><main className="main"><header className="top"><div><h1>{names[page]||'مجوزهای نقش'}</h1><p className="muted">{companies.find(c=>c.id===company)?.name||'سامانه مدیریت فناوری اطلاعات'}</p></div><select aria-label="شرکت فعال" className="field" style={{width:240}} value={company} onChange={e=>{setCompany(e.target.value);setRole('');if(page==='grants')setPage('roles')}}><option value="">انتخاب شرکت</option>{companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></header>{error&&<div role="alert" className="error">{error}</div>}{notice&&<p role="status">{notice}</p>}
+- {page==='vault'?<LoginVault key={company} company={company} api={api} permissions={permissions.vault||[]}/>:page==='grants'?<PermissionTree key={company+role} company={company} role={role} api={api}/>:page==='tickets'?<TicketDesk key={company} company={company} api={api} permissions={permissions.tickets||[]} userId={profile.id}/>:page==='ticket-categories'?<TicketCategories key={company} company={company} api={api} permissions={permissions.ticket_categories||[]}/>:page==='dashboard'?<><div className="cards">{Object.entries(stats).map(([k,v])=><div className="card" key={k}>{({open_tickets:'تیکت‌های باز',in_progress_tickets:'تیکت‌های در حال رسیدگی',overdue_tasks:'وظایف معوق'} as Row)[k]||names[k]}<strong>{String(v)}</strong></div>)}</div><section className="panel"><h3>آخرین فعالیت‌های مجاز</h3>{activity.map((a,i)=><p key={i}>{names[a.module]} · {translations[a.action]||a.action} · {a.detail} · {new Date(a.created_at).toLocaleString('fa-IR')}</p>)}</section></>:
++ {page==='tasks'&&<div className="inline"><button aria-pressed={taskView==='list'} onClick={()=>setTaskView('list')}>فهرست</button><button aria-pressed={taskView==='calendar'} onClick={()=>setTaskView('calendar')}>تقویم</button></div>}
++ {page==='vault'?<LoginVault key={company} company={company} api={api} permissions={permissions.vault||[]}/>:page==='grants'?<PermissionTree key={company+role} company={company} role={role} api={api}/>:page==='tickets'?<TicketDesk key={company} company={company} api={api} permissions={permissions.tickets||[]} userId={profile.id}/>:page==='ticket-categories'?<TicketCategories key={company} company={company} api={api} permissions={permissions.ticket_categories||[]}/>:page==='tasks'&&taskView==='calendar'?<TaskCalendar key={company} company={company} api={api}/>:page==='dashboard'?<><div className="cards">{Object.entries(stats).map(([k,v])=><div className="card" key={k}>{({open_tickets:'تیکت‌های باز',in_progress_tickets:'تیکت‌های در حال رسیدگی',overdue_tasks:'وظایف معوق'} as Row)[k]||names[k]}<strong>{String(v)}</strong></div>)}</div><section className="panel"><h3>آخرین فعالیت‌های مجاز</h3>{activity.map((a,i)=><p key={i}>{names[a.module]} · {translations[a.action]||a.action} · {a.detail} · {new Date(a.created_at).toLocaleString('fa-IR')}</p>)}</section></>:
+  <>{page!=='password'&&<section className="panel"><form className="inline" onSubmit={e=>{e.preventDefault();refresh().catch(e=>setError(String(e)))}}><input className="field" placeholder="جست‌وجو" value={search} onChange={e=>setSearch(e.target.value)}/><button className="primary">به‌روزرسانی</button></form><div style={{overflowX:'auto'}}><table><thead><tr><th>عنوان / نام</th><th>وضعیت / کد</th><th>عملیات</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.title||r.name||r.display_name||r.username||(refs.users||[]).find(u=>u.id===r.user)?.username||r.module||r.id}</td><td>{page==='assignments'?<>{r.role_name}<br/><small>{r.branch_name||'کل شرکت'}{r.expires_at?' · تا '+new Date(r.expires_at).toLocaleString('fa-IR'):''}</small></>:translations[r.status]||r.code||r.email||r.action||(r.active===false?'غیرفعال':'')}</td><td>{(page==='assignments'?profile.is_superuser:can('edit'))&&<button onClick={()=>{setEdit(String(r.id));setForm(Object.fromEntries((schemas[page]||[]).filter(k=>k!=='password').map(k=>[k,k==='expires_at'&&r[k]?String(r[k]).slice(0,16):r[k]??''])))}}>ویرایش</button>}{page==='roles'&&profile.is_superuser&&<button onClick={()=>{setRole(r.id);setPage('grants')}}>مجوزها</button>}{page==='tickets'&&<button onClick={async()=>{try{setTicket(r.id);setMessages(await api('/tickets/'+r.id+'/messages/'+query))}catch(e){setError(String(e))}}}>پیام‌ها</button>}{can('delete')&&['memberships','assignments','grants'].includes(page)&&<button onClick={()=>remove(r.id)}>حذف دسترسی</button>}{page==='branches'&&can('delete')&&<button onClick={()=>{if(confirm('شعبه «'+r.name+'» حذف شود؟'))remove(r.id)}}>حذف</button>}{page==='users'&&can('delete')&&<button onClick={()=>{if(confirm('کاربر «'+(r.display_name||r.username)+'» برای همیشه حذف شود؟'))remove(r.id)}}>حذف</button>}{page==='roles'&&can('delete')&&<button onClick={()=>{if(confirm('نقش «'+r.name+'» با همه مجوزهایش حذف شود؟'))remove(r.id)}}>حذف</button>}{page==='companies'&&profile.is_superuser&&<button onClick={()=>{if(confirm('شرکت «'+r.name+'» برای همیشه حذف شود؟'))remove(r.id)}}>حذف</button>}</td></tr>)}</tbody></table></div>{next&&<button onClick={async()=>{try{const u=new URL(next);const d=await api(u.pathname.replace(/^\/api/,'')+u.search);setRows(d.results);setNext(d.next||'')}catch(e){setError(String(e))}}} >صفحه بعد</button>}</section>}
+  {(page==='password'||can(edit?'edit':'create')||(page==='grants'&&profile.is_superuser))&&<section className="panel"><h3>{edit?'ویرایش':'ثبت'} {names[page]||'مجوز'}</h3>{page==='assignments'&&<p className="muted">هر کاربر می‌تواند هر تعداد نقش در شعب مختلف داشته باشد. برای هر نقش، عضویت کاربر و محدوده آن را انتخاب کنید؛ ثبت نقش جدید، تخصیص‌های قبلی را حفظ می‌کند. «کل شرکت» مجوز را به همه شعب می‌دهد. مجوزهای نقش را در درخت «شرکت ← شعبه ← بخش ← عملیات» تعیین کنید. برای دسترسی به شرکت دیگر، عضویت فعال در آن شرکت نیز لازم است.</p>}{page==='memberships'&&<p className="muted">برای دسترسی کاربر موجود به شرکت دیگری، همین حساب را به شرکت انتخاب‌شده اضافه کنید؛ سپس در «تخصیص نقش» نقش و شعبه را تعیین کنید.</p>}<form onSubmit={save}><div className="form-grid">{(schemas[page]||[]).filter(k=>k!=='is_company_admin'||profile.is_superuser).map(field)}</div><button className="primary" disabled={busy||(!company&&page!=='companies'&&page!=='password')}>ذخیره</button>{edit&&<button type="button" onClick={()=>{setEdit('');setForm({})}}>لغو</button>}</form></section>}
+  {ticket&&<section className="panel"><h3>گفت‌وگوی تیکت</h3>{messages.map(m=><p key={m.id}>{m.body}<small> · {new Date(m.created_at).toLocaleString('fa-IR')}</small></p>)}{can('edit')&&<form onSubmit={async e=>{e.preventDefault();try{await api('/tickets/'+ticket+'/messages/'+query,'POST',{body:reply});setReply('');setMessages(await api('/tickets/'+ticket+'/messages/'+query))}catch(e){setError(String(e))}}}><textarea className="field" required value={reply} onChange={e=>setReply(e.target.value)}/><button className="primary">ارسال پاسخ</button></form>}</section>}</>}
+diff --git a/frontend/components/TaskCalendar.tsx b/frontend/components/TaskCalendar.tsx
+new file mode 100644
+index 0000000..dd22e74
+--- /dev/null
++++ b/frontend/components/TaskCalendar.tsx
+@@ -0,0 +1,77 @@
++"use client";
++import {useEffect,useState,useCallback} from "react";
++type Api=(path:string,method?:string,body?:any)=>Promise<any>;
++type CalTask={id:string;title:string;status:string;date:string;assignee:string|null;assignee_name:string;branch_name:string;recurring:boolean};
++type CalData={year:number;month:number;days:number;first:string;first_weekday:number;tasks:CalTask[]};
++const WEEKDAYS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
++const STATUS:Record<string,string>={open:"باز",in_progress:"در حال رسیدگی",done:"انجام‌شده",closed:"بسته"};
++const isDone=(t:CalTask)=>t.status==="done";
++const jalaliToday=()=>{const p=new Intl.DateTimeFormat("en-u-ca-persian",{year:"numeric",month:"numeric"}).formatToParts(new Date());return {year:Number(p.find(x=>x.type==="year")?.value),month:Number(p.find(x=>x.type==="month")?.value)}};
++const fmtIsoLong=(iso:string)=>new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long"}).format(new Date(iso+"T12:00:00"));
++const dayLabel=(iso:string)=>new Intl.DateTimeFormat("fa-IR-u-ca-persian",{day:"numeric",month:"long"}).format(new Date(iso+"T12:00:00"));
++
++export default function TaskCalendar({company,api}:{company:string;api:Api}) {
++ const start=jalaliToday();
++ const [year,setYear]=useState(start.year),[month,setMonth]=useState(start.month);
++ const [data,setData]=useState<CalData|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false);
++ const [openDay,setOpenDay]=useState<string|null>(null);
++
++ const load=useCallback(async()=>{
++  if(!company)return;
++  setLoading(true);setError("");
++  try{setData(await api(`/task-calendar/?company=${company}&year=${year}&month=${month}`))}
++  catch(e){setError(String(e));setData(null)}
++  finally{setLoading(false)}
++ },[api,company,year,month]);
++ useEffect(()=>{setOpenDay(null);load()},[load]);
++
++ const shift=(d:number)=>{let y=year,m=month+d;if(m<1){m=12;y--}if(m>12){m=1;y++}setYear(y);setMonth(m)};
++ const tasks=data?.tasks||[];
++ const byDay=(iso:string)=>tasks.filter(t=>t.date===iso);
++ const incomplete=tasks.filter(t=>!isDone(t)),completed=tasks.filter(isDone);
++ const cells:(number|null)[]=[];
++ if(data){for(let i=0;i<data.first_weekday;i++)cells.push(null);for(let d=1;d<=data.days;d++)cells.push(d);}
++ const dayIso=(d:number)=>{if(!data)return "";const [yy,mm,dd]=data.first.split("-").map(Number);return new Date(Date.UTC(yy,mm-1,dd+d-1)).toISOString().slice(0,10)};
++ const popupTasks=openDay?tasks.filter(t=>t.date===openDay):[];
++ const groups:Record<string,CalTask[]>={};
++ popupTasks.forEach(t=>{const k=t.assignee_name||"بدون مسئول";(groups[k]=groups[k]||[]).push(t)});
++
++ return <section className="panel" aria-label="تقویم وظایف">
++  <div className="inline" style={{justifyContent:"space-between",alignItems:"center"}}>
++   <button onClick={()=>shift(-1)} aria-label="ماه قبل">‹ ماه قبل</button>
++   <strong>{data?fmtIsoLong(data.first):""}</strong>
++   <button onClick={()=>shift(1)} aria-label="ماه بعد">ماه بعد ›</button>
++  </div>
++  {error&&<p role="alert" className="error">{error}</p>}
++  {loading&&<p className="muted">در حال بارگذاری…</p>}
++  {data&&<>
++   <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginTop:8}}>
++    {WEEKDAYS.map(w=><div key={w} className="muted" style={{textAlign:"center",fontSize:12}}>{w}</div>)}
++    {cells.map((d,i)=>{
++     if(d===null)return <div key={"b"+i}/>;
++     const iso=dayIso(d);const list=byDay(iso);
++     const color=list.length===0?undefined:list.every(isDone)?"#2e7d32":"#ef6c00";
++     return <button key={iso} onClick={()=>setOpenDay(iso)} aria-label={`روز ${d}`} style={{minHeight:56,background:color||undefined,color:color?"#fff":undefined,border:"1px solid #ccc",borderRadius:6,cursor:list.length?"pointer":"default"}} disabled={list.length===0}>
++      <div>{d.toLocaleString("fa-IR")}</div>
++      {list.length>0&&<small>{list.length} وظیفه</small>}
++     </button>
++    })}
++   </div>
++   <div style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:16}}>
++    <div style={{flex:1,minWidth:240}}><h3>ناتمام ({incomplete.length.toLocaleString("fa-IR")})</h3>
++     {incomplete.length===0&&<p className="muted">موردی نیست</p>}
++     {incomplete.map(t=><p key={t.id}><span style={{color:"#ef6c00"}}>●</span> {dayLabel(t.date)} · {t.title} · {t.assignee_name||"بدون مسئول"} · {STATUS[t.status]||t.status}</p>)}
++    </div>
++    <div style={{flex:1,minWidth:240}}><h3>انجام‌شده ({completed.length.toLocaleString("fa-IR")})</h3>
++     {completed.length===0&&<p className="muted">موردی نیست</p>}
++     {completed.map(t=><p key={t.id}><span style={{color:"#2e7d32"}}>●</span> {dayLabel(t.date)} · {t.title} · {t.assignee_name||"بدون مسئول"}</p>)}
++    </div>
++   </div>
++  </>}
++  {openDay&&<div role="dialog" aria-label="وظایف روز" className="panel" style={{marginTop:16}}>
++   <div className="inline" style={{justifyContent:"space-between"}}><h3>وظایف {dayLabel(openDay)}</h3><button onClick={()=>setOpenDay(null)}>بستن</button></div>
++   {popupTasks.length===0&&<p className="muted">وظیفه‌ای برای این روز نیست</p>}
++   {Object.entries(groups).map(([name,list])=><div key={name}><h4>{name}</h4>{list.map(t=><p key={t.id}><span style={{color:isDone(t)?"#2e7d32":"#ef6c00"}}>●</span> {t.title} · {STATUS[t.status]||t.status}{t.branch_name?` · ${t.branch_name}`:""}</p>)}</div>)}
++  </div>}
++ </section>;
++}
