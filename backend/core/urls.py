@@ -16,3 +16,7 @@ urlpatterns=[path('roles/<uuid:role_id>/permissions/',permission_tree),path('tic
 from .vault import CredentialViewSet,vault_options,CredentialTypeViewSet
 vault_router=DefaultRouter();vault_router.register('credentials',CredentialViewSet,basename='credentials');vault_router.register('credential-types',CredentialTypeViewSet,basename='credential-types')
 urlpatterns=[path('vault-options/',vault_options),path('',include(vault_router.urls))]+urlpatterns
+
+from .schedules import ScheduleViewSet,task_calendar
+sched=DefaultRouter();sched.register('task-schedules',ScheduleViewSet,basename='task-schedules')
+urlpatterns=[path('task-calendar/',task_calendar),path('',include(sched.urls))]+urlpatterns

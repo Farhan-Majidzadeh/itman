@@ -113,8 +113,25 @@ class Ticket(WorkItem):
  archived=models.BooleanField(default=False)
  revision=models.PositiveIntegerField(default=1)
 
+class TaskSchedule(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.PROTECT)
+ branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True)
+ title=models.CharField(max_length=240)
+ description=models.TextField(blank=True)
+ assignee=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,null=True,blank=True,related_name='+')
+ created_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name='+')
+ month_days=models.JSONField(default=list,blank=True)
+ weekdays=models.JSONField(default=list,blank=True)
+ active=models.BooleanField(default=True)
+ created_at=models.DateTimeField(auto_now_add=True)
+
 class Task(WorkItem):
  due_at=models.DateTimeField(null=True,blank=True)
+ schedule=models.ForeignKey(TaskSchedule,on_delete=models.PROTECT,null=True,blank=True,related_name='tasks')
+ occurrence_date=models.DateField(null=True,blank=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['schedule','occurrence_date'],name='unique_task_schedule_day')]
 
 class Asset(models.Model):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
