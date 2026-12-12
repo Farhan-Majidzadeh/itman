@@ -105,6 +105,19 @@ class ScopedViewSet(AuditMixin,viewsets.ModelViewSet):
 
 class BranchViewSet(ScopedViewSet):
  queryset=Branch.objects.all();serializer_class=BranchSerializer;module='branches'
+ def get_queryset(self):
+  qs=super().get_queryset();a=self.request.query_params.get('active')
+  if a in ('0','1'):qs=qs.filter(active=(a=='1'))
+  return qs
+ @transaction.atomic
+ def perform_destroy(self,instance):
+  from .purge import purge
+  from .models import AuditLog
+  if not self.request.user.is_superuser:raise PermissionDenied('حذف کامل شعبه فقط برای مدیر سامانه است')
+  if instance.active:raise ValidationError({'detail':'ابتدا شعبه را غیرفعال کنید'})
+  cid=instance.company_id;pk=str(instance.pk);name=instance.name
+  purge(instance)
+  AuditLog.objects.create(company_id=cid,actor=self.request.user,module='branches',action='delete',object_id=pk,detail=name)
 class MembershipViewSet(ScopedViewSet):
  queryset=Membership.objects.all();serializer_class=MembershipSerializer;module='users'
  def perform_create(self,serializer):
@@ -175,11 +188,6 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   require_company_permission(self.request.user,cid,'users',action,member.branch_id)
   return obj
 
- def perform_destroy(self,instance):
-  if instance.pk==self.request.user.pk:raise ValidationError({'detail':'حذف حساب خودتان ممکن نیست'})
-  if instance.is_superuser:raise ValidationError({'detail':'حذف مدیر سامانه ممکن نیست'})
-  instance.delete()
-
  def perform_create(self, serializer):
   cid = self.company_id()
   branch=serializer.validated_data.get('branch')
@@ -203,14 +211,24 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   if 'branch' in serializer.validated_data:
    member.branch=serializer.validated_data['branch'];member.save(update_fields=['branch'])
 
- def perform_destroy(self, instance):
-  cid = self.company_id()
+ @transaction.atomic
+ def perform_destroy(self,instance):
+  from .purge import purge
+  from .models import AuditLog
+  cid=self.company_id();me=self.request.user
   member=Membership.objects.get(user=instance,company_id=cid)
-  require_company_permission(self.request.user,cid,'users','delete',member.branch_id)
-  Membership.objects.filter(
-   user=instance,
-   company_id=cid
-  ).update(active=False)
+  require_company_permission(me,cid,'users','delete',member.branch_id)
+  if instance.pk==me.pk:raise ValidationError({'detail':'حذف حساب خودتان ممکن نیست'})
+  if instance.is_superuser:raise ValidationError({'detail':'حذف مدیر سامانه ممکن نیست'})
+  mode=self.request.query_params.get('mode','list');pk=str(instance.pk);name=instance.username
+  if mode=='full':
+   if not me.is_superuser:raise PermissionDenied('حذف کامل کاربر فقط برای مدیر سامانه است')
+   purge(instance)
+  else:
+   ms=Membership.objects.filter(user=instance)
+   if not me.is_superuser:ms=ms.filter(company_id=cid)
+   ms.update(active=False)
+  AuditLog.objects.create(company_id=cid,actor=me,module='users',action='delete' if mode=='full' else 'remove',object_id=pk,detail=name)
 
 class GrantViewSet(AuditMixin,viewsets.ModelViewSet):
  serializer_class=PermissionGrantSerializer

@@ -21,6 +21,7 @@ class Branch(models.Model):
  company=models.ForeignKey(Company,on_delete=models.PROTECT,related_name='branches')
  name=models.CharField(max_length=200)
  code=models.SlugField(max_length=80)
+ active=models.BooleanField(default=True)
  class Meta:
   constraints=[models.UniqueConstraint(fields=['company','code'],name='unique_branch_code_per_company')]
  def __str__(self): return self.name

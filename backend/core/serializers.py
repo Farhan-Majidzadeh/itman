@@ -31,7 +31,7 @@ class UserSerializer(serializers.ModelSerializer):
 class CompanySerializer(serializers.ModelSerializer):
  class Meta: model=Company;fields=['id','name','code','active']
 class BranchSerializer(serializers.ModelSerializer):
- class Meta: model=Branch;fields=['id','company','name','code'];read_only_fields=['company']
+ class Meta: model=Branch;fields=['id','company','name','code','active'];read_only_fields=['company']
 class MembershipSerializer(serializers.ModelSerializer):
  def validate(self,data):
   branch=data.get('branch')

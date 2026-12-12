@@ -85,6 +85,13 @@ class OperationViewSet(ScopedViewSet):
 
 class TaskViewSet(OperationViewSet):
  queryset=Task.objects.all();serializer_class=TaskSerializer;module='tasks'
+ @transaction.atomic
+ def perform_destroy(self,instance):
+  from .purge import purge
+  require_company_permission(self.request.user,instance.company_id,'tasks','delete',instance.branch_id)
+  cid,bid,pk,title=instance.company_id,instance.branch_id,str(instance.pk),instance.title
+  purge(instance.schedule if instance.schedule_id else instance)
+  AuditLog.objects.create(company_id=cid,branch_id=bid,actor=self.request.user,module='tasks',action='delete',object_id=pk,detail=title)
 
 class AssetViewSet(OperationViewSet):
  queryset=Asset.objects.all();serializer_class=AssetSerializer;module='assets'
