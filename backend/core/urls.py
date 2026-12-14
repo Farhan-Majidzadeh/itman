@@ -1,8 +1,8 @@
 from django.urls import path,include
 from rest_framework.routers import DefaultRouter
-from .views import me,CompanyViewSet,BranchViewSet,MembershipViewSet,RoleViewSet,UserViewSet,GrantViewSet,AssignmentViewSet
+from .views import me,CompanyViewSet,BranchViewSet,MembershipViewSet,RoleViewSet,UserViewSet,GrantViewSet,AssignmentViewSet,TaskViewSet,TaskItemViewSet,TaskScheduleViewSet
 router=DefaultRouter()
-for prefix,view in [('companies',CompanyViewSet),('branches',BranchViewSet),('memberships',MembershipViewSet),('users',UserViewSet),('roles',RoleViewSet),('assignments',AssignmentViewSet)]:router.register(prefix,view,basename=prefix)
+for prefix,view in [('companies',CompanyViewSet),('branches',BranchViewSet),('memberships',MembershipViewSet),('users',UserViewSet),('roles',RoleViewSet),('assignments',AssignmentViewSet),('tasks',TaskViewSet),('task-items',TaskItemViewSet),('task-schedules',TaskScheduleViewSet)]:router.register(prefix,view,basename=prefix)
 grants=DefaultRouter();grants.register('grants',GrantViewSet,basename='grants')
 urlpatterns=[path('me/',me),path('roles/<uuid:role_pk>/',include(grants.urls)),path('',include(router.urls))]
 

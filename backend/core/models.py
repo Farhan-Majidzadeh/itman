@@ -21,7 +21,6 @@ class Branch(models.Model):
  company=models.ForeignKey(Company,on_delete=models.PROTECT,related_name='branches')
  name=models.CharField(max_length=200)
  code=models.SlugField(max_length=80)
- active=models.BooleanField(default=True)
  class Meta:
   constraints=[models.UniqueConstraint(fields=['company','code'],name='unique_branch_code_per_company')]
  def __str__(self): return self.name
@@ -82,7 +81,6 @@ class RoleAssignment(models.Model):
   self.full_clean()
   return super().save(*args,**kwargs)
 
-
 class WorkItem(models.Model):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
  company=models.ForeignKey(Company,on_delete=models.PROTECT)
@@ -122,8 +120,11 @@ class TaskSchedule(models.Model):
  description=models.TextField(blank=True)
  assignee=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,null=True,blank=True,related_name='+')
  created_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name='+')
- month_days=models.JSONField(default=list,blank=True)
+ start_date=models.DateField(null=True,blank=True)
+ end_date=models.DateField(null=True,blank=True)
  weekdays=models.JSONField(default=list,blank=True)
+ interval_weeks=models.PositiveIntegerField(default=1)
+ month_days=models.JSONField(default=list,blank=True)
  active=models.BooleanField(default=True)
  created_at=models.DateTimeField(auto_now_add=True)
 
@@ -133,6 +134,20 @@ class Task(WorkItem):
  occurrence_date=models.DateField(null=True,blank=True)
  class Meta:
   constraints=[models.UniqueConstraint(fields=['schedule','occurrence_date'],name='unique_task_schedule_day')]
+
+class TaskItem(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ task=models.ForeignKey(Task,on_delete=models.CASCADE,related_name='items')
+ title=models.CharField(max_length=240)
+ description=models.TextField(blank=True)
+ order=models.IntegerField(default=0)
+ status=models.CharField(max_length=20,choices=[(x,x) for x in ('pending','in_progress','done','needs_review')],default='pending')
+ notes=models.TextField(blank=True)
+ completed_at=models.DateTimeField(null=True,blank=True)
+ created_at=models.DateTimeField(auto_now_add=True)
+ updated_at=models.DateTimeField(auto_now=True)
+ class Meta:
+  ordering=['order','created_at']
 
 class Asset(models.Model):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
@@ -159,7 +174,6 @@ class AuditLog(models.Model):
  object_id=models.CharField(max_length=80)
  detail=models.CharField(max_length=240,blank=True)
  created_at=models.DateTimeField(auto_now_add=True)
-
 
 def ticket_attachment_path(instance,filename):
  from pathlib import Path

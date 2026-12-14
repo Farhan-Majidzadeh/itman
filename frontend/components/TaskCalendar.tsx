@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState,useCallback} from "react";
+import ScheduleForm from "./ScheduleForm";
 type Api=(path:string,method?:string,body?:any)=>Promise<any>;
 type CalTask={id:string;title:string;status:string;date:string;assignee:string|null;assignee_name:string;branch_name:string;recurring:boolean};
 type CalData={year:number;month:number;days:number;first:string;first_weekday:number;tasks:CalTask[]};
@@ -10,7 +11,7 @@ const jalaliToday=()=>{const p=new Intl.DateTimeFormat("en-u-ca-persian",{year:"
 const fmtIsoLong=(iso:string)=>new Intl.DateTimeFormat("fa-IR-u-ca-persian",{year:"numeric",month:"long"}).format(new Date(iso+"T12:00:00"));
 const dayLabel=(iso:string)=>new Intl.DateTimeFormat("fa-IR-u-ca-persian",{day:"numeric",month:"long"}).format(new Date(iso+"T12:00:00"));
 
-export default function TaskCalendar({company,api}:{company:string;api:Api}) {
+export default function TaskCalendar({company,api,permissions=[]}:{company:string;api:Api;permissions?:string[]}) {
  const start=jalaliToday();
  const [year,setYear]=useState(start.year),[month,setMonth]=useState(start.month);
  const [data,setData]=useState<CalData|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false);
@@ -73,5 +74,6 @@ export default function TaskCalendar({company,api}:{company:string;api:Api}) {
    {popupTasks.length===0&&<p className="muted">وظیفه‌ای برای این روز نیست</p>}
    {Object.entries(groups).map(([name,list])=><div key={name}><h4>{name}</h4>{list.map(t=><p key={t.id}><span style={{color:isDone(t)?"#2e7d32":"#ef6c00"}}>●</span> {t.title} · {STATUS[t.status]||t.status}{t.branch_name?` · ${t.branch_name}`:""}</p>)}</div>)}
   </div>}
+ <ScheduleForm company={company} api={api} permissions={permissions} onChange={load}/>
  </section>;
 }

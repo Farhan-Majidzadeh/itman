@@ -7,8 +7,8 @@ from rest_framework.decorators import api_view,permission_classes,action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError,PermissionDenied
 from rest_framework.response import Response
-from .models import User,Company,Branch,Membership,Role,PermissionGrant,RoleAssignment
-from .serializers import UserSerializer,CompanySerializer,BranchSerializer,MembershipSerializer,RoleSerializer,PermissionGrantSerializer,RoleAssignmentSerializer
+from .models import User,Company,Branch,Membership,Role,PermissionGrant,RoleAssignment,Task,TaskItem,TaskSchedule
+from .serializers import UserSerializer,CompanySerializer,BranchSerializer,MembershipSerializer,RoleSerializer,PermissionGrantSerializer,RoleAssignmentSerializer,TaskSerializer,TaskItemSerializer,TaskScheduleSerializer
 from .security import require_company_permission,has_any_permission,permission_filter,permission_scopes
 
 @api_view(['GET'])
@@ -105,19 +105,6 @@ class ScopedViewSet(AuditMixin,viewsets.ModelViewSet):
 
 class BranchViewSet(ScopedViewSet):
  queryset=Branch.objects.all();serializer_class=BranchSerializer;module='branches'
- def get_queryset(self):
-  qs=super().get_queryset();a=self.request.query_params.get('active')
-  if a in ('0','1'):qs=qs.filter(active=(a=='1'))
-  return qs
- @transaction.atomic
- def perform_destroy(self,instance):
-  from .purge import purge
-  from .models import AuditLog
-  if not self.request.user.is_superuser:raise PermissionDenied('حذف کامل شعبه فقط برای مدیر سامانه است')
-  if instance.active:raise ValidationError({'detail':'ابتدا شعبه را غیرفعال کنید'})
-  cid=instance.company_id;pk=str(instance.pk);name=instance.name
-  purge(instance)
-  AuditLog.objects.create(company_id=cid,actor=self.request.user,module='branches',action='delete',object_id=pk,detail=name)
 class MembershipViewSet(ScopedViewSet):
  queryset=Membership.objects.all();serializer_class=MembershipSerializer;module='users'
  def perform_create(self,serializer):
@@ -146,7 +133,6 @@ class RoleViewSet(ScopedViewSet):
 
 class UserViewSet(AuditMixin,viewsets.ModelViewSet):
  serializer_class = UserSerializer
-
  @action(detail=False,methods=['get'],url_path='membership-candidates')
  def membership_candidates(self,request):
   if not request.user.is_superuser:raise PermissionDenied('فقط مدیر سامانه می‌تواند کاربران شرکت‌های دیگر را انتخاب کند')
@@ -156,7 +142,6 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   if search:qs=qs.filter(Q(username__icontains=search)|Q(display_name__icontains=search))
   page=self.paginate_queryset(qs)
   return self.get_paginated_response(UserSerializer(page,many=True).data)
-
  def company_id(self):
   from uuid import UUID
   value = self.request.query_params.get('company')
@@ -166,7 +151,6 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
    return UUID(value)
   except (ValueError, TypeError, AttributeError):
    raise ValidationError({'company': 'Invalid company UUID'})
-
  def get_queryset(self):
   cid = self.company_id()
   if not has_any_permission(self.request.user,cid,'users','view'):raise PermissionDenied('مجوز مشاهده کاربران لازم است')
@@ -174,7 +158,6 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   members=Membership.objects.filter(company_id=cid,active=True)
   if scopes is not None:members=members.filter(branch_id__in=scopes)
   return User.objects.filter(pk__in=members.values('user_id')).order_by('username','id')
-
  def get_object(self):
   cid = self.company_id()
   action = {
@@ -187,7 +170,10 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   member=Membership.objects.get(user=obj,company_id=cid)
   require_company_permission(self.request.user,cid,'users',action,member.branch_id)
   return obj
-
+ def perform_destroy(self,instance):
+  if instance.pk==self.request.user.pk:raise ValidationError({'detail':'حذف حساب خودتان ممکن نیست'})
+  if instance.is_superuser:raise ValidationError({'detail':'حذف مدیر سامانه ممکن نیست'})
+  instance.delete()
  def perform_create(self, serializer):
   cid = self.company_id()
   branch=serializer.validated_data.get('branch')
@@ -195,40 +181,18 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   with transaction.atomic():
    user = serializer.save()
    Membership.objects.create(user=user,company_id=cid,branch=branch)
-
  def perform_update(self, serializer):
   cid = self.company_id()
   member=Membership.objects.get(user=serializer.instance,company_id=cid)
   require_company_permission(self.request.user,cid,'users','edit',member.branch_id)
-
   sensitive_fields = {'password', 'is_active'}
   if sensitive_fields.intersection(serializer.validated_data):
    require_company_permission(self.request.user, cid, 'users', 'manage')
-
   if not self.request.user.is_superuser:
    raise PermissionDenied('Global user changes require platform administrator; manage company membership instead')
   serializer.save()
   if 'branch' in serializer.validated_data:
    member.branch=serializer.validated_data['branch'];member.save(update_fields=['branch'])
-
- @transaction.atomic
- def perform_destroy(self,instance):
-  from .purge import purge
-  from .models import AuditLog
-  cid=self.company_id();me=self.request.user
-  member=Membership.objects.get(user=instance,company_id=cid)
-  require_company_permission(me,cid,'users','delete',member.branch_id)
-  if instance.pk==me.pk:raise ValidationError({'detail':'حذف حساب خودتان ممکن نیست'})
-  if instance.is_superuser:raise ValidationError({'detail':'حذف مدیر سامانه ممکن نیست'})
-  mode=self.request.query_params.get('mode','list');pk=str(instance.pk);name=instance.username
-  if mode=='full':
-   if not me.is_superuser:raise PermissionDenied('حذف کامل کاربر فقط برای مدیر سامانه است')
-   purge(instance)
-  else:
-   ms=Membership.objects.filter(user=instance)
-   if not me.is_superuser:ms=ms.filter(company_id=cid)
-   ms.update(active=False)
-  AuditLog.objects.create(company_id=cid,actor=me,module='users',action='delete' if mode=='full' else 'remove',object_id=pk,detail=name)
 
 class GrantViewSet(AuditMixin,viewsets.ModelViewSet):
  serializer_class=PermissionGrantSerializer
@@ -272,3 +236,99 @@ class AssignmentViewSet(AuditMixin,viewsets.ModelViewSet):
   b=serializer.validated_data['branch'] if 'branch' in serializer.validated_data else inst.branch
   if m.company_id!=r.company_id:raise ValidationError('Cross-company assignment denied')
   require_company_permission(self.request.user,m.company_id,'roles','manage',getattr(b,'pk',None) or r.branch_id);serializer.save()
+
+class TaskViewSet(ScopedViewSet):
+ queryset=Task.objects.select_related('assignee','created_by','schedule').prefetch_related('items')
+ serializer_class=TaskSerializer
+ module='tasks'
+ def perform_create(self,serializer):
+  cid=self.company_id()
+  require_company_permission(self.request.user,cid,'tasks','create',getattr(serializer.validated_data.get('branch'),'pk',None))
+  serializer.save(company_id=cid,created_by=self.request.user)
+ @action(detail=False,methods=['get'])
+ def for_me(self,request):
+  cid=self.company_id()
+  qs=Task.objects.filter(company_id=cid,assignee=request.user).select_related('assignee','created_by').prefetch_related('items').order_by('-created_at')
+  year=request.query_params.get('year')
+  month=request.query_params.get('month')
+  if year and month:
+   from datetime import date
+   try:
+    y,m=int(year),int(month)
+    start=date(y,m,1)
+    if m==12:end=date(y+1,1,1)
+    else:end=date(y,m+1,1)
+    qs=qs.filter(Q(occurrence_date__gte=start,occurrence_date__lt=end)|Q(due_at__gte=start,due_at__lt=end))
+   except ValueError:pass
+  page=self.paginate_queryset(qs)
+  return self.get_paginated_response(TaskSerializer(page,many=True,context={'request':request}).data)
+ @action(detail=False,methods=['get'])
+ def created_by_me(self,request):
+  cid=self.company_id()
+  qs=Task.objects.filter(company_id=cid,created_by=request.user).select_related('assignee','created_by','schedule').prefetch_related('items').order_by('-created_at')
+  page=self.paginate_queryset(qs)
+  return self.get_paginated_response(TaskSerializer(page,many=True,context={'request':request}).data)
+
+class TaskItemViewSet(viewsets.ModelViewSet):
+ queryset=TaskItem.objects.all()
+ serializer_class=TaskItemSerializer
+ permission_classes=[IsAuthenticated]
+ def get_queryset(self):
+  task_id=self.request.query_params.get('task')
+  if not task_id:raise ValidationError({'task':'Task parameter required'})
+  try:
+   from uuid import UUID
+   task=Task.objects.get(pk=UUID(task_id))
+  except (Task.DoesNotExist,ValueError):raise ValidationError({'task':'Invalid task'})
+  cid=task.company_id
+  if task.assignee!=self.request.user and task.created_by!=self.request.user:
+   if not has_any_permission(self.request.user,cid,'tasks','view'):raise PermissionDenied('مجوز مشاهده وظایف لازم است')
+  return TaskItem.objects.filter(task_id=task_id).order_by('order','created_at')
+ def perform_update(self,serializer):
+  task=serializer.instance.task
+  if task.assignee!=self.request.user and task.created_by!=self.request.user:
+   require_company_permission(self.request.user,task.company_id,'tasks','edit',task.branch_id)
+  if serializer.validated_data.get('status')=='done' and not serializer.instance.completed_at:
+   from django.utils import timezone
+   serializer.validated_data['completed_at']=timezone.now()
+  serializer.save()
+
+class TaskScheduleViewSet(ScopedViewSet):
+ queryset=TaskSchedule.objects.select_related('assignee','created_by')
+ serializer_class=TaskScheduleSerializer
+ module='tasks'
+ def perform_create(self,serializer):
+  cid=self.company_id()
+  require_company_permission(self.request.user,cid,'tasks','create',getattr(serializer.validated_data.get('branch'),'pk',None))
+  serializer.save(company_id=cid,created_by=self.request.user)
+ @action(detail=True,methods=['post'])
+ def generate(self,request,pk=None):
+  schedule=self.get_object()
+  from datetime import date,timedelta
+  start=schedule.start_date or date.today()
+  end=schedule.end_date or (start+timedelta(days=90))
+  if not schedule.weekdays:raise ValidationError({'weekdays':'Weekdays required for recurring tasks'})
+  created_count=0
+  current=start
+  week_offset=0
+  while current<=end:
+   weekday=current.weekday()
+   if weekday in schedule.weekdays:
+    if week_offset%schedule.interval_weeks==0:
+     Task.objects.get_or_create(
+      schedule=schedule,
+      occurrence_date=current,
+      defaults={
+       'company_id':schedule.company_id,
+       'branch_id':schedule.branch_id,
+       'title':schedule.title,
+       'description':schedule.description,
+       'assignee_id':schedule.assignee_id,
+       'created_by_id':schedule.created_by_id,
+       'status':'open',
+      }
+     )
+     created_count+=1
+   if weekday==6:week_offset+=1
+   current+=timedelta(days=1)
+  return Response({'created':created_count},status=status.HTTP_201_CREATED)
