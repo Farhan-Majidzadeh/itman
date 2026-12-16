@@ -23,6 +23,7 @@ export default function Home(){
   const multipart=body instanceof FormData;
   const headers:Record<string,string>={'X-CSRFToken':csrfOverride||csrf};if(!multipart)headers['Content-Type']='application/json';
   const res=await fetch('/api'+path,{method,credentials:'same-origin',headers,body:body?(multipart?body:JSON.stringify(body)):undefined});
+  if(res.status===401){window.location.assign('/');throw Error('نشست امنیتی منقضی شده است');}
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw Error(data.detail||Object.entries(data).map(([k,v])=>(labels[k]||k)+': '+String(v)).join(' · ')||'درخواست ناموفق بود');
   return data;
