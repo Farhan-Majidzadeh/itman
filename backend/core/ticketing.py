@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 from django.db import transaction
 from django.db.models import Q
@@ -7,13 +9,18 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action, api_view
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from .models import (Ticket, TicketCategory, TicketMessage, TicketAttachment,
                      TicketEvent, Membership, Branch, AuditLog)
 from .operations import ScopedSerializer
 from .views import ScopedViewSet
 from .security import require_company_permission, has_company_permission, has_any_permission, permission_filter, permission_scopes, visible_work_filter
+
+class RemoteAccessUnavailable(APIException):
+ status_code=503
+ default_detail="سامانه ریموت یا سیاست تأیید کاربر هنوز پیکربندی نشده است"
+ default_code="remote_access_unavailable"
 
 def active_member(user, cid):
  if not user.is_authenticated or not user.is_active:
@@ -114,7 +121,12 @@ class TicketSerializer(ScopedSerializer):
  def get_creator_name(self, obj):
   return obj.created_by.display_name or obj.created_by.username
  def get_capabilities(self, obj):
-  return {a: has_company_permission(self.context["request"].user, obj.company_id, "tickets", a, obj.branch_id) for a in ("edit", "reply", "assign", "priority", "close", "delete")}
+  request=self.context["request"]
+  values={a: has_company_permission(request.user, obj.company_id, "tickets", a, obj.branch_id) for a in ("edit", "reply", "assign", "priority", "close", "delete", "remote")}
+  base=os.environ.get("MESHCENTRAL_URL", "").strip().rstrip("/")
+  parsed=urlsplit(base)
+  values["remote_available"]=bool(base and parsed.scheme=="https" and parsed.netloc and not parsed.path and not parsed.query and not parsed.fragment and os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")=="1" and obj.created_by.remote_device_id)
+  return values
  def validate(self, data):
   cid = company_uuid(self.context["request"])
   category=data.get('category',getattr(self.instance,'category',None))
@@ -223,6 +235,25 @@ class TicketViewSet(viewsets.ModelViewSet):
   instance.revision += 1
   instance.save(update_fields=["archived", "revision", "updated_at"])
   log_event(instance, self.request.user, "archive", {})
+ @action(detail=True, methods=["post"], url_path="remote-access")
+ def remote_access(self, request, pk=None):
+  ticket=self.get_object()
+  require_company_permission(request.user,ticket.company_id,"tickets","remote",ticket.branch_id)
+  if ticket.status in ("done","closed"):
+   raise ValidationError({"detail":"برای تیکت بسته دسترسی ریموت مجاز نیست"})
+  target=ticket.created_by
+  base=os.environ.get("MESHCENTRAL_URL", "").strip().rstrip("/")
+  parsed=urlsplit(base)
+  if not base or parsed.scheme!="https" or not parsed.netloc or parsed.path or parsed.query or parsed.fragment or os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")!="1":
+   raise RemoteAccessUnavailable()
+  if not target.remote_device_id:
+   raise ValidationError({"detail":"برای کاربر این تیکت دستگاه ریموت ثبت نشده است"})
+  remote_url=base+"/?"+urlencode({"node":target.remote_device_id,"viewmode":11,"hide":15})
+  with transaction.atomic():
+   TicketEvent.objects.create(ticket=ticket,actor=request.user,action="remote_access",changes={"device_user":str(target.pk)})
+   AuditLog.objects.create(company_id=ticket.company_id,branch_id=ticket.branch_id,actor=request.user,module="tickets",action="remote_access",object_id=str(ticket.pk),detail="Remote access requested for ticket creator")
+  return Response({"url":remote_url})
+
  @action(detail=True, methods=["get", "post"])
  def messages(self, request, pk=None):
   ticket = self.get_object()

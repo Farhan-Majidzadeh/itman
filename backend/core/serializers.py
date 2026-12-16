@@ -1,4 +1,5 @@
 from rest_framework import serializers
+import re
 from django.contrib.auth.password_validation import validate_password
 from .models import User,Company,Branch,Membership,Role,PermissionGrant,RoleAssignment,Task,TaskItem,TaskSchedule
 
@@ -17,10 +18,16 @@ class UserSerializer(serializers.ModelSerializer):
    data['membership_id']=str(member.pk) if member else None
    data['membership_active']=member.active if member else None
    data['is_company_admin']=member.is_company_admin if member else False
+   if not request.user.is_superuser:data.pop('remote_device_id',None)
   return data
  password=serializers.CharField(write_only=True,required=False,validators=[validate_password])
+ def validate_remote_device_id(self,value):
+  if not self.context['request'].user.is_superuser:raise serializers.ValidationError('فقط مدیر سامانه می‌تواند دستگاه ریموت را ثبت کند')
+  value=value.strip()
+  if value and not re.fullmatch(r'[A-Za-z0-9_@$+./=-]{1,160}',value):raise serializers.ValidationError('شناسه دستگاه ریموت نامعتبر است')
+  return value
  class Meta:
-  model=User;fields=['id','username','email','display_name','is_active','password','branch'];read_only_fields=['id']
+  model=User;fields=['id','username','email','display_name','is_active','password','branch','remote_device_id'];read_only_fields=['id']
  def create(self,validated_data):
   validated_data.pop('branch',None)
   password=validated_data.pop('password',None)

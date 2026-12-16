@@ -8,6 +8,7 @@ from django.utils import timezone
 class User(AbstractUser):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
  display_name=models.CharField(max_length=180,blank=True)
+ remote_device_id=models.CharField(max_length=160,blank=True)
 
 class Company(models.Model):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
@@ -47,7 +48,7 @@ class Role(models.Model):
 class PermissionGrant(models.Model):
  company=models.ForeignKey(Company,on_delete=models.PROTECT,null=True,blank=True)
  branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True)
- ACTIONS=[(a,a) for a in ('view','create','edit','delete','assign','manage','reply','close','priority','view_all','reveal','share')]
+ ACTIONS=[(a,a) for a in ('view','create','edit','delete','assign','manage','reply','close','priority','view_all','reveal','share','remote')]
  MODULES=[(a,a) for a in ('companies','branches','users','roles','tickets','ticket_categories','tasks','assets','vault','reports','settings')]
  role=models.ForeignKey(Role,on_delete=models.CASCADE,related_name='grants')
  module=models.CharField(max_length=40,choices=MODULES)

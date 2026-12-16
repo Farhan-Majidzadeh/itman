@@ -3,7 +3,7 @@ import {FormEvent,useCallback,useEffect,useRef,useState} from "react";
 type Api=(path:string,method?:string,body?:any)=>Promise<any>;
 type Category={branch:string|null;branch_name:string;id:string;name:string;assignee_name:string};
 type Options={company_create?:boolean;categories:Category[];branches:{id:string;name:string}[];staff:{id:string;name:string;branch_ids:string[]|null}[]};
-type Ticket={branch:string|null;id:string;title:string;description:string;category:string|null;category_name:string;assignee:string|null;assignee_name:string;creator_name:string;priority:string;status:string;revision:number;updated_at:string;capabilities:Record<string,boolean>};
+type Ticket={branch:string|null;id:string;title:string;description:string;category:string|null;category_name:string;assignee:string|null;assignee_name:string;creator_name:string;priority:string;status:string;revision:number;updated_at:string;capabilities:Record<string,boolean> & {remote?:boolean;remote_available?:boolean}};
 type Message={id:number;author:string;author_name:string;body:string;created_at:string;attachments:{id:string;original_name:string;size:number;download_url:string}[]};
 type Event={id:number;actor_name:string;action:string;created_at:string;changes:Record<string,any>};
 const STATUS:Record<string,string>={open:"باز",in_progress:"در حال رسیدگی",done:"انجام‌شده",closed:"بسته"};
@@ -18,7 +18,7 @@ export default function TicketDesk({company,api,permissions,userId}:{company:str
  const [search,setSearch]=useState(""),[filter,setFilter]=useState(""),[categoryFilter,setCategoryFilter]=useState(""),[priorityFilter,setPriorityFilter]=useState(""),[tab,setTab]=useState("related");
  const [error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [compose,setCompose]=useState(false),[form,setForm]=useState({title:"",description:"",category:"",branch:"",priority:"normal",assignee:""});
- const [reply,setReply]=useState(""),[files,setFiles]=useState<File[]>([]);
+ const [reply,setReply]=useState(""),[files,setFiles]=useState<File[]>([]),[remoteUrl,setRemoteUrl]=useState(""),[remoteBusy,setRemoteBusy]=useState(false);
  const [change,setChange]=useState<Record<string,string>>({});
  const fileRef=useRef<HTMLInputElement>(null),listSeq=useRef(0),detailSeq=useRef(0);
  const can=(a:string)=>permissions.includes(a);
@@ -82,6 +82,15 @@ export default function TicketDesk({company,api,permissions,userId}:{company:str
   try{await api("/tickets/"+selected.id+"/"+query,"PATCH",{...body,expected_revision:selected.revision});await openTicket(selected.id);await loadList();setNotice("تغییرات ذخیره شد.")}
   catch(e){setError(String(e))}finally{setBusy(false)}
  }
+ async function launchRemoteAccess(){
+  if(!selected)return;
+  if(!window.confirm('برای اتصال به رایانه «'+selected.creator_name+'»، درخواست در تاریخچه تیکت ثبت می‌شود و MeshCentral باید تأیید کاربر را نمایش دهد. ادامه می‌دهید؟'))return;
+  const popup=window.open('about:blank','_blank');
+  if(popup){popup.opener=null;popup.document.title='در حال آماده‌سازی دسترسی ریموت';popup.document.body.textContent='در حال اتصال به رایانه کاربر…';}
+  setRemoteBusy(true);setError('');setRemoteUrl('');
+  try{const result=await api('/tickets/'+selected.id+'/remote-access/'+query,'POST');if(popup)popup.location.href=result.url;else setRemoteUrl(result.url);await openTicket(selected.id)}
+  catch(e){popup?.close();setError(String(e))}finally{setRemoteBusy(false)}
+ }
  async function archive(){
   if(!selected||!window.confirm("این تیکت بایگانی شود؟ تاریخچه و فایل‌ها حفظ می‌شوند."))return;
   setBusy(true);setError("");
@@ -118,12 +127,15 @@ export default function TicketDesk({company,api,permissions,userId}:{company:str
     {selected.capabilities.assign&&<><label>دسته<select className="field" value={change.category??selected.category??""} onChange={e=>setChange({...change,category:e.target.value})}><option value="">بدون دسته</option>{options.categories.filter(c=>!c.branch||c.branch===selected.branch).map(c=><option key={c.id} value={c.id}>{c.name}{c.branch?" · "+c.branch_name:""}</option>)}</select></label><label>ارجاع به<select className="field" value={change.assignee??selected.assignee??""} onChange={e=>setChange({...change,assignee:e.target.value})}><option value="">بدون مسئول</option>{options.staff.filter(s=>s.branch_ids===null||Boolean(selected.branch&&s.branch_ids.includes(selected.branch))).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label></>}
     {Object.keys(change).length>0&&<button className="primary" disabled={busy} onClick={()=>update(Object.fromEntries(Object.entries(change).map(([k,v])=>[k,["category","assignee"].includes(k)?v||null:v])))}>ذخیره تغییرات</button>}
     {selected.capabilities.close&&<button disabled={busy} onClick={()=>update({status:closed?"open":"closed"})}>{closed?"بازگشایی تیکت":"بستن تیکت"}</button>}
+    {selected.capabilities.remote&&<button disabled={remoteBusy||busy||closed||!selected.capabilities.remote_available} title={!selected.capabilities.remote_available?"آدرس MeshCentral، دستگاه کاربر یا سیاست تأیید کاربر تنظیم نشده است":undefined} onClick={launchRemoteAccess}>{remoteBusy?"در حال اتصال…":"Remote Access"}</button>}
     {selected.capabilities.delete&&<button className="danger" disabled={busy} onClick={archive}>بایگانی تیکت</button>}
    </div>
+   {selected.capabilities.remote&&!selected.capabilities.remote_available&&<p className="muted small">دسترسی ریموت پس از اتصال MeshCentral، ثبت شناسه دستگاه کاربر و فعال‌سازی درخواست تأیید کاربر در دسترس می‌شود.</p>}
+   {remoteUrl&&<p role="status">پنجره باز نشد. <a href={remoteUrl} target="_blank" rel="noopener noreferrer">بازکردن دسترسی ریموت</a></p>}
    <div className="ticket-conversation"><div className="section-heading"><h3>گفت‌وگو و پیوست‌ها</h3><small className="muted">به‌روزرسانی خودکار هر ۵ ثانیه</small></div><div className="messages" aria-live="polite" aria-relevant="additions">{messages.map(m=><article key={m.id} className={"message "+(m.author===userId?"message-own":"")}><header><strong>{m.author_name}</strong><time>{time(m.created_at)}</time></header>{m.body&&<p>{m.body}</p>}{m.attachments.map(a=><a className="attachment-link" key={a.id} href={a.download_url}>📎 {a.original_name} <small>({Math.ceil(a.size/1024).toLocaleString("fa-IR")} کیلوبایت)</small></a>)}</article>)}{!messages.length&&<p className="muted">هنوز پیامی ثبت نشده است.</p>}</div>
     {selected.capabilities.reply&&!closed?<form onSubmit={send}><label>پیام<textarea className="field" rows={3} maxLength={10000} value={reply} onChange={e=>setReply(e.target.value)}/></label><label className="upload-label">پیوست<input ref={fileRef} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx" onChange={e=>{const picked=Array.from(e.target.files||[]);if(picked.length>5||picked.some(f=>f.size>10*1024*1024)){setError("حداکثر ۵ فایل، هر فایل تا ۱۰ مگابایت");e.target.value="";setFiles([])}else{setFiles(picked);setError("")}}}/></label>{files.map((f,i)=><small className="file-chip" key={i}>{f.name}</small>)}<p className="muted small">PDF، تصویر، TXT، DOCX و XLSX · حداکثر ۵ فایل، هر فایل ۱۰ مگابایت</p><button className="primary" disabled={busy||(!reply.trim()&&!files.length)}>ارسال پیام و فایل</button></form>:<p className="muted">{closed?"تیکت بسته است؛ برای ادامه گفت‌وگو بازگشایی کنید.":"مجوز ارسال پیام ندارید."}</p>}
    </div>
-   <details className="ticket-history"><summary>تاریخچه تیکت</summary>{history.map(h=><div key={h.id}><strong>{h.actor_name}</strong> · {({create:"ثبت",update:"تغییر",reply:"ارسال پیام",archive:"بایگانی"} as Record<string,string>)[h.action]||h.action} · <small>{time(h.created_at)}</small>{Object.entries(h.changes).map(([k,v])=><p key={k}>{FIELD[k]||k}: {typeof v==="object"&&v!==null?((STATUS[v.from]||PRIORITY[v.from]||v.from||"—")+" ← "+(STATUS[v.to]||PRIORITY[v.to]||v.to||"—")):String(v)}</p>)}</div>)}</details>
+   <details className="ticket-history"><summary>تاریخچه تیکت</summary>{history.map(h=><div key={h.id}><strong>{h.actor_name}</strong> · {({create:"ثبت",update:"تغییر",reply:"ارسال پیام",archive:"بایگانی",remote_access:"درخواست دسترسی ریموت"} as Record<string,string>)[h.action]||h.action} · <small>{time(h.created_at)}</small>{Object.entries(h.changes).map(([k,v])=><p key={k}>{FIELD[k]||k}: {typeof v==="object"&&v!==null?((STATUS[v.from]||PRIORITY[v.from]||v.from||"—")+" ← "+(STATUS[v.to]||PRIORITY[v.to]||v.to||"—")):String(v)}</p>)}</div>)}</details>
   </section>}
  </div>;
 }

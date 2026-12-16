@@ -115,7 +115,7 @@ def dashboard(request):
  permissions={}
  for module in ('companies','branches','users','roles','tickets','ticket_categories','tasks','assets','vault','reports'):
   permissions[module]=[]
-  for action_name in ('view','create','edit','delete','assign','manage','reply','close','priority','view_all','reveal','share'):
+  for action_name in ('view','create','edit','delete','assign','manage','reply','close','priority','view_all','reveal','share','remote'):
    if not has_any_permission(request.user,cid,module,action_name):continue
    if module=='roles' and action_name in ('manage','assign') and not request.user.is_superuser:continue
    permissions[module].append(action_name)

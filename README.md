@@ -51,3 +51,18 @@ Use Authorization: Bearer ACCESS_TOKEN. Scoped endpoints require company query p
 - JWT access token held in browser memory (not localStorage). Refresh flow not wired into UI.
 - For production, add reverse-proxy HTTPS, central audit logging, backups, MFA, throttling, and reviewed migrations before rollout.
 - Automatic Django migrations are run at startup. For production, run them as a controlled deployment step.
+
+## دسترسی ریموت از تیکت
+
+اتصال ریموت با MeshCentral انجام می‌شود و به نصب agent روی رایانهٔ کاربر نیاز دارد. قبل از فعال‌سازی، یک سرور MeshCentral با HTTPS معتبر و قابل‌دسترسی از مرورگر کارشناسان و رایانه‌های کاربران راه‌اندازی کنید. دسترسی اپراتورها را در MeshCentral به گروه دستگاه‌های مجاز محدود و احراز هویت دومرحله‌ای را فعال کنید. در سیاست گروه دستگاه، درخواست رضایت کاربر و نشانگر جلسه را اجباری کنید؛ گزینهٔ «Ask Consent + Bar» در MeshCentral نمونهٔ این سیاست است.
+
+پس از آماده‌شدن MeshCentral، در `.env` بک‌اند این مقادیر را تنظیم کنید:
+
+```env
+MESHCENTRAL_URL=https://remote.example.org
+MESHCENTRAL_CONSENT_POLICY_CONFIRMED=1
+```
+
+مقدار دوم را فقط پس از بررسی و اجباری‌شدن سیاست رضایت در گروه agentها برابر `1` کنید. سپس تصویر API را بازسازی و سرویس را راه‌اندازی کنید. مدیر سامانه شناسهٔ node هر رایانه را در فرم ویرایش همان کاربر در بخش کاربران ثبت می‌کند. در درخت مجوزهای نقش، مجوز «دسترسی ریموت با تأیید کاربر» را فقط به نقش کارشناسان پشتیبانی بدهید.
+
+دکمهٔ Remote Access فقط برای تیکت باز، کاربر دارای دستگاه ثبت‌شده و نقش دارای مجوز فعال می‌شود. اتصال در MeshCentral باز می‌شود و رویداد درخواست در تاریخچهٔ تیکت ثبت خواهد شد. کارشناس باید در MeshCentral هم حساب مجاز داشته باشد.
