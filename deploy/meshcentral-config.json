@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "cert": "itsm.kes.co.ir",
+    "port": 4430,
+    "aliasPort": 443,
+    "redirPort": 0,
+    "tlsOffload": "172.30.0.2",
+    "agentPong": 300
+  },
+  "domains": {
+    "": {
+      "newAccounts": false
+    },
+    "remote": {
+      "title": "ITSM Remote Support",
+      "newAccounts": false,
+      "certUrl": "https://itsm.kes.co.ir/",
+      "userConsentFlags": {
+        "desktopnotify": true,
+        "desktopprompt": true,
+        "desktopprivacybar": true
+      }
+    }
+  }
+}

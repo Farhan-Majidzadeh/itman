@@ -125,7 +125,7 @@ class TicketSerializer(ScopedSerializer):
   values={a: has_company_permission(request.user, obj.company_id, "tickets", a, obj.branch_id) for a in ("edit", "reply", "assign", "priority", "close", "delete", "remote")}
   base=os.environ.get("MESHCENTRAL_URL", "").strip().rstrip("/")
   parsed=urlsplit(base)
-  values["remote_available"]=bool(base and parsed.scheme=="https" and parsed.netloc and not parsed.path and not parsed.query and not parsed.fragment and os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")=="1" and obj.created_by.remote_device_id)
+  values["remote_available"]=bool(base and parsed.scheme=="https" and parsed.netloc and parsed.path.rstrip("/") in ("", "/remote") and not parsed.query and not parsed.fragment and os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")=="1" and obj.created_by.remote_device_id)
   return values
  def validate(self, data):
   cid = company_uuid(self.context["request"])
@@ -244,7 +244,7 @@ class TicketViewSet(viewsets.ModelViewSet):
   target=ticket.created_by
   base=os.environ.get("MESHCENTRAL_URL", "").strip().rstrip("/")
   parsed=urlsplit(base)
-  if not base or parsed.scheme!="https" or not parsed.netloc or parsed.path or parsed.query or parsed.fragment or os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")!="1":
+  if not base or parsed.scheme!="https" or not parsed.netloc or parsed.path.rstrip("/") not in ("", "/remote") or parsed.query or parsed.fragment or os.environ.get("MESHCENTRAL_CONSENT_POLICY_CONFIRMED")!="1":
    raise RemoteAccessUnavailable()
   if not target.remote_device_id:
    raise ValidationError({"detail":"برای کاربر این تیکت دستگاه ریموت ثبت نشده است"})
