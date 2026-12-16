@@ -1,0 +1,16 @@
+# HAProxy snippet for the ITSM host (apply inside the existing HTTPS frontend).
+# Keep the ITSM web UI behind Authelia. MeshCentral enforces its own account/session
+# authorization on these exact agent and WebSocket endpoints; keep public signup disabled.
+
+# Add beside the existing host_itsm / protected_service ACLs:
+acl itsm_mesh_ws path -i /remote/agent.ashx /remote/control.ashx /remote/meshrelay.ashx
+acl itsm_api path_beg /api/
+
+# Use this instead of the generic ITSM protected-service auth-intercept rule:
+http-request lua.auth-intercept be_authelia /authelia/api/authz/forward-auth HEAD * remote-user,remote-groups,remote-name,remote-email - if protected_service host_itsm !itsm_mesh_ws
+
+# Put before generic protected-service deny and redirect rules:
+# Keep API failures same-origin so browser fetch does not follow a cross-origin Authelia redirect.
+http-request deny deny_status 401 if protected_service host_itsm itsm_api !{ var(txn.auth_response_successful) -m bool }
+http-request deny if protected_service host_itsm !itsm_mesh_ws !{ var(txn.auth_response_successful) -m bool } { var(txn.auth_response_code) -m int 403 }
+http-request redirect location https://itman.kes.co.ir/authelia/?rd=https%%3A%%2F%%2Fitsm.kes.co.ir%%2F&rm=GET code 302 if protected_service host_itsm !itsm_mesh_ws !itsm_api !{ var(txn.auth_response_successful) -m bool }

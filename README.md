@@ -61,3 +61,5 @@ Use Authorization: Bearer ACCESS_TOKEN. Scoped endpoints require company query p
 در `.env` بک‌اند، آدرس MeshCentral برابر `https://itsm.kes.co.ir/remote` باشد. مقدار `MESHCENTRAL_CONSENT_POLICY_CONFIRMED` را فقط پس از مشاهدهٔ پیکربندی فعال در سرور برابر `1` کنید. مدیر ITSM شناسهٔ node هر رایانه را در فرم ویرایش کاربر ثبت می‌کند. در درخت مجوزهای نقش، «دسترسی ریموت با تأیید کاربر» را فقط به نقش کارشناسان پشتیبانی بدهید.
 
 دکمهٔ Remote Access فقط برای تیکت باز، کاربر دارای دستگاه ثبت‌شده و نقش دارای مجوز فعال می‌شود. اتصال در MeshCentral باز می‌شود و رویداد درخواست در تاریخچهٔ تیکت ثبت خواهد شد. کارشناس باید در MeshCentral نیز حساب مجاز داشته باشد.
+
+اگر جلوی ITSM از HAProxy همراه Authelia استفاده می‌شود، تنظیمات نمونهٔ `deploy/haproxy-itsm-meshcentral.cfg.example` را در frontend HTTPS اعمال کنید. این تنظیمات UI ریموت را پشت Authelia نگه می‌دارد، اما مسیرهای agent و وب‌سوکت MeshCentral را از Authelia مستثنا می‌کند تا احراز هویت خود MeshCentral عمل کند. API بدون نشست Authelia پاسخ 401 هم‌دامنه می‌دهد تا مرورگر به‌جای خطای fetch بتواند ورود را آغاز کند.
