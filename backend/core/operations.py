@@ -36,10 +36,20 @@ class TaskSerializer(ScopedSerializer):
   read_only_fields=['company','created_by','created_at','updated_at']
 
 class AssetSerializer(ScopedSerializer):
+ supplier_name=serializers.CharField(source='supplier.name',read_only=True,default='')
+ employee_name=serializers.CharField(source='assigned_employee.full_name',read_only=True,default='')
+ service_provider_name=serializers.CharField(source='service_provider.name',read_only=True,default='')
  class Meta:
   model=Asset
   fields='__all__'
   read_only_fields=['company']
+ def validate(self,data):
+  data=super().validate(data)
+  cid=self.context['request'].query_params.get('company')
+  for key in ('supplier','assigned_employee','service_provider'):
+   obj=data.get(key)
+   if obj and str(obj.company_id)!=cid:raise serializers.ValidationError({key:'این مورد متعلق به شرکت انتخاب‌شده نیست'})
+  return data
 
 class MessageSerializer(serializers.ModelSerializer):
  class Meta:

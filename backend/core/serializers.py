@@ -14,6 +14,9 @@ class UserSerializer(serializers.ModelSerializer):
   if request:
    member=instance.memberships.filter(company_id=request.query_params.get('company')).first()
    data['branch']=str(member.branch_id) if member and member.branch_id else None
+   data['membership_id']=str(member.pk) if member else None
+   data['membership_active']=member.active if member else None
+   data['is_company_admin']=member.is_company_admin if member else False
   return data
  password=serializers.CharField(write_only=True,required=False,validators=[validate_password])
  class Meta:

@@ -20,3 +20,10 @@ urlpatterns=[path('vault-options/',vault_options),path('',include(vault_router.u
 from .schedules import ScheduleViewSet,task_calendar
 sched=DefaultRouter();sched.register('task-schedules',ScheduleViewSet,basename='task-schedules')
 urlpatterns=[path('task-calendar/',task_calendar),path('',include(sched.urls))]+urlpatterns
+
+
+from .asset_registry import SupplierViewSet,ServiceProviderViewSet,OrganizationUnitViewSet,EmployeeViewSet,EmployeeUnitAssignmentViewSet,AssetMovementViewSet,asset_performance_report
+registry=DefaultRouter()
+for prefix,view in [('suppliers',SupplierViewSet),('service-providers',ServiceProviderViewSet),('organization-units',OrganizationUnitViewSet),('employees',EmployeeViewSet),('employee-unit-assignments',EmployeeUnitAssignmentViewSet),('asset-movements',AssetMovementViewSet)]:
+ registry.register(prefix,view,basename=prefix)
+urlpatterns += [path('asset-performance/',asset_performance_report),path('',include(registry.urls))]

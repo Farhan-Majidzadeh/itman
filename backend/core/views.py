@@ -11,11 +11,24 @@ from .models import User,Company,Branch,Membership,Role,PermissionGrant,RoleAssi
 from .serializers import UserSerializer,CompanySerializer,BranchSerializer,MembershipSerializer,RoleSerializer,PermissionGrantSerializer,RoleAssignmentSerializer,TaskSerializer,TaskItemSerializer,TaskScheduleSerializer
 from .security import require_company_permission,has_any_permission,permission_filter,permission_scopes
 
-@api_view(['GET'])
+@api_view(['GET','PATCH'])
 @permission_classes([IsAuthenticated])
 def me(request):
+ if request.method=='PATCH':
+  from django.core.validators import validate_email
+  from django.core.exceptions import ValidationError as DjangoValidationError
+  name=request.data.get('display_name',request.user.display_name)
+  email=request.data.get('email',request.user.email)
+  if not isinstance(name,str) or len(name)>180:raise ValidationError({'display_name':'نام نمایشی نامعتبر است'})
+  if not isinstance(email,str) or len(email)>254:raise ValidationError({'email':'ایمیل نامعتبر است'})
+  email=email.strip()
+  if email:
+   try:validate_email(email)
+   except DjangoValidationError:raise ValidationError({'email':'ایمیل نامعتبر است'})
+  request.user.display_name=name.strip();request.user.email=email
+  request.user.save(update_fields=['display_name','email'])
  memberships=Membership.objects.filter(user=request.user,active=True,company__active=True).select_related('company')
- return Response({'id':str(request.user.id),'username':request.user.username,'is_superuser':request.user.is_superuser,'companies':[{'id':str(m.company_id),'name':m.company.name,'is_company_admin':m.is_company_admin} for m in memberships]})
+ return Response({'id':str(request.user.id),'username':request.user.username,'display_name':request.user.display_name,'email':request.user.email,'is_superuser':request.user.is_superuser,'companies':[{'id':str(m.company_id),'name':m.company.name,'is_company_admin':m.is_company_admin} for m in memberships]})
 
 class AuditMixin:
  @transaction.atomic
@@ -155,7 +168,7 @@ class UserViewSet(AuditMixin,viewsets.ModelViewSet):
   cid = self.company_id()
   if not has_any_permission(self.request.user,cid,'users','view'):raise PermissionDenied('مجوز مشاهده کاربران لازم است')
   scopes=permission_scopes(self.request.user,cid,'users','view')
-  members=Membership.objects.filter(company_id=cid,active=True)
+  members=Membership.objects.filter(company_id=cid)
   if scopes is not None:members=members.filter(branch_id__in=scopes)
   return User.objects.filter(pk__in=members.values('user_id')).order_by('username','id')
  def get_object(self):

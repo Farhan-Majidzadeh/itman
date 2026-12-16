@@ -3,6 +3,7 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 class User(AbstractUser):
  id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
@@ -154,9 +155,19 @@ class Asset(models.Model):
  company=models.ForeignKey(Company,on_delete=models.PROTECT)
  branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True)
  name=models.CharField(max_length=240)
- kind=models.CharField(max_length=20,choices=[(x,x) for x in ('network','server','vm','service')])
+ kind=models.CharField(max_length=24,choices=[(x,x) for x in ('computer','network','network_device','server','vm','peripheral','service','other')],default='other')
+ is_consumable=models.BooleanField(default=False)
+ brand=models.CharField(max_length=120,blank=True)
+ model_number=models.CharField(max_length=120,blank=True)
+ serial_number=models.CharField(max_length=160,blank=True)
+ purchase_date=models.DateField(null=True,blank=True)
+ warranty_until=models.DateField(null=True,blank=True)
+ purchase_price=models.DecimalField(max_digits=14,decimal_places=2,null=True,blank=True)
+ supplier=models.ForeignKey('Supplier',on_delete=models.PROTECT,null=True,blank=True,related_name='assets')
+ assigned_employee=models.ForeignKey('Employee',on_delete=models.PROTECT,null=True,blank=True,related_name='assets')
+ service_provider=models.ForeignKey('ServiceProvider',on_delete=models.PROTECT,null=True,blank=True,related_name='assets')
  location=models.CharField(max_length=240,blank=True)
- status=models.CharField(max_length=20,choices=[(x,x) for x in ('active','maintenance','retired')],default='active')
+ status=models.CharField(max_length=20,choices=[(x,x) for x in ('active','maintenance','retired','consumed')],default='active')
  description=models.TextField(blank=True)
 
 class TicketMessage(models.Model):
@@ -224,3 +235,112 @@ class CredentialType(models.Model):
  active=models.BooleanField(default=True)
  class Meta:
   constraints=[models.UniqueConstraint(fields=['company','name'],name='unique_credential_type_company')]
+
+
+class Supplier(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='suppliers')
+ name=models.CharField(max_length=200)
+ contact_name=models.CharField(max_length=160,blank=True)
+ phone=models.CharField(max_length=60,blank=True)
+ email=models.EmailField(blank=True)
+ address=models.TextField(blank=True)
+ notes=models.TextField(blank=True)
+ active=models.BooleanField(default=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['company','name'],name='unique_supplier_per_company')]
+ def __str__(self):return self.name
+
+class ServiceProvider(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='service_providers')
+ name=models.CharField(max_length=200)
+ contact_name=models.CharField(max_length=160,blank=True)
+ phone=models.CharField(max_length=60,blank=True)
+ email=models.EmailField(blank=True)
+ address=models.TextField(blank=True)
+ services=models.CharField(max_length=240,blank=True)
+ notes=models.TextField(blank=True)
+ active=models.BooleanField(default=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['company','name'],name='unique_service_provider_per_company')]
+ def __str__(self):return self.name
+
+class OrganizationUnit(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='organization_units')
+ branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True,related_name='organization_units')
+ parent=models.ForeignKey('self',on_delete=models.PROTECT,null=True,blank=True,related_name='children')
+ name=models.CharField(max_length=180)
+ code=models.CharField(max_length=80)
+ active=models.BooleanField(default=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['company','code'],name='unique_org_unit_code_per_company')]
+ def clean(self):
+  if self.branch_id and self.branch.company_id!=self.company_id:raise ValidationError('واحد و شعبه باید متعلق به یک شرکت باشند')
+  if self.parent_id and self.parent.company_id!=self.company_id:raise ValidationError('واحد والد باید متعلق به همان شرکت باشد')
+  if self.parent_id==self.pk:raise ValidationError('واحد نمی‌تواند والد خودش باشد')
+ def save(self,*args,**kwargs):
+  self.full_clean();super().save(*args,**kwargs)
+ def __str__(self):return self.name
+
+class Employee(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='employees')
+ branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True,related_name='employees')
+ employee_no=models.CharField(max_length=80)
+ full_name=models.CharField(max_length=180)
+ national_id=models.CharField(max_length=20,blank=True)
+ email=models.EmailField(blank=True)
+ phone=models.CharField(max_length=60,blank=True)
+ hire_date=models.DateField(null=True,blank=True)
+ active=models.BooleanField(default=True)
+ notes=models.TextField(blank=True)
+ class Meta:
+  constraints=[models.UniqueConstraint(fields=['company','employee_no'],name='unique_employee_no_per_company')]
+ def clean(self):
+  if self.branch_id and self.branch.company_id!=self.company_id:raise ValidationError('شعبه باید متعلق به همان شرکت باشد')
+ def save(self,*args,**kwargs):
+  self.full_clean();super().save(*args,**kwargs)
+ def __str__(self):return self.full_name
+
+class EmployeeUnitAssignment(models.Model):
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='employee_unit_assignments')
+ branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True)
+ employee=models.ForeignKey(Employee,on_delete=models.PROTECT,related_name='unit_assignments')
+ unit=models.ForeignKey(OrganizationUnit,on_delete=models.PROTECT,related_name='employee_assignments')
+ title=models.CharField(max_length=160,blank=True)
+ start_date=models.DateField()
+ end_date=models.DateField(null=True,blank=True)
+ class Meta:
+  ordering=['-start_date']
+ def clean(self):
+  if self.employee.company_id!=self.company_id or self.unit.company_id!=self.company_id:raise ValidationError('کارمند و واحد باید متعلق به همان شرکت باشند')
+  if self.end_date and self.end_date<self.start_date:raise ValidationError('تاریخ پایان نمی‌تواند قبل از شروع باشد')
+ def save(self,*args,**kwargs):
+  self.full_clean();super().save(*args,**kwargs)
+
+class AssetMovement(models.Model):
+ TYPES=[('issue_employee','تحویل به کارمند'),('return_employee','عودت از کارمند'),('send_service','ارسال برای تعمیر/شارژ'),('receive_service','دریافت از تعمیر/شارژ')]
+ id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+ company=models.ForeignKey(Company,on_delete=models.CASCADE,related_name='asset_movements')
+ branch=models.ForeignKey(Branch,on_delete=models.PROTECT,null=True,blank=True)
+ asset=models.ForeignKey(Asset,on_delete=models.PROTECT,related_name='movements')
+ movement_type=models.CharField(max_length=24,choices=TYPES)
+ employee=models.ForeignKey(Employee,on_delete=models.PROTECT,null=True,blank=True,related_name='asset_movements')
+ service_provider=models.ForeignKey(ServiceProvider,on_delete=models.PROTECT,null=True,blank=True,related_name='asset_movements')
+ moved_at=models.DateTimeField(default=timezone.now)
+ expected_return=models.DateField(null=True,blank=True)
+ cost=models.DecimalField(max_digits=14,decimal_places=2,null=True,blank=True)
+ notes=models.TextField(blank=True)
+ performed_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+ def clean(self):
+  if self.asset.company_id!=self.company_id:raise ValidationError('دارایی باید متعلق به همان شرکت باشد')
+  if self.employee_id and self.employee.company_id!=self.company_id:raise ValidationError('کارمند باید متعلق به همان شرکت باشد')
+  if self.service_provider_id and self.service_provider.company_id!=self.company_id:raise ValidationError('سرویس‌دهنده باید متعلق به همان شرکت باشد')
+  if self.movement_type in ('issue_employee','return_employee') and not self.employee_id:raise ValidationError('انتخاب کارمند الزامی است')
+  if self.movement_type in ('send_service','receive_service') and not self.service_provider_id:raise ValidationError('انتخاب سرویس‌دهنده الزامی است')
+  if self.movement_type=='return_employee' and self.asset.is_consumable:raise ValidationError('کالای مصرفی نیازی به عودت ندارد')
+ def save(self,*args,**kwargs):
+  self.full_clean();super().save(*args,**kwargs)
